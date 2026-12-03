@@ -1,0 +1,66 @@
+/* memory.c - Memory manager (heap + stack allocation)
+ *
+ * Free memory is kept as a singly linked list of "holes", sorted by
+ * address. The header of each hole is stored inside the hole itself.
+ *
+ *   kmalloc     -> best fit (smallest hole that is big enough),
+ *                  memory is cut from the FRONT (low end) of that hole
+ *   stack_alloc -> highest hole that is big enough,
+ *                  memory is cut from the BACK (high end) of that hole
+ *   kfree / stack_free -> the block goes back into the list and is
+ *                  merged with the hole before and after it if they touch
+ *
+ * Keeping stacks at the top and small heap blocks at the bottom stops
+ * the two kinds of allocation from breaking each other into small pieces.
+ */
+#include "memory.h"
+#include "kprintf.h"
+#include "io.h"
+
+extern char __kernel_end[];          /* defined in link.ld */
+
+/* Header at the start of every free hole */
+struct hole {
+    uint32_t     size;               /* size of the hole in bytes       */
+    struct hole* next;               /* next hole (higher address)      */
+};
+
+/* Header in front of every kmalloc() block */
+struct heap_header {
+    uint32_t            size;        /* whole block size incl. header   */
+    int32_t             owner;       /* pid that allocated the block    */
+    uint32_t            magic;       /* HEAP_MAGIC while allocated      */
+    struct heap_header* next;        /* list of all allocated blocks    */
+};
+
+#define HEAP_MAGIC   0x4B414348      /* "KACH" */
+#define MIN_HOLE     32              /* don't leave holes smaller than this */
+
+static struct hole*        hole_list;    /* free holes, sorted by address */
+static struct heap_header* used_list;    /* all live heap blocks          */
+static uint32_t pool_start, pool_end;
+static uint32_t heap_used, stack_used;
+
+static uint32_t round_up(uint32_t n) {
+    return (n + MEM_ALIGN - 1) & ~(MEM_ALIGN - 1);
+}
+
+static bool in_pool(uint32_t addr, uint32_t size) {
+    return addr >= pool_start && size <= pool_end - addr;
+}
+
+void mem_init(void) {
+    pool_start = round_up((uint32_t)__kernel_end);
+    pool_end   = MEM_POOL_END;
+
+    hole_list = (struct hole*)pool_start;
+    hole_list->size = pool_end - pool_start;
+    hole_list->next = NULL;
+
+    used_list  = NULL;
+    heap_used  = 0;
+    stack_used = 0;
+
+    kprintf("[mem] pool %p - %p (%u KB free)\n",
+            pool_start, pool_end, (pool_end - pool_start) / 1024);
+}
