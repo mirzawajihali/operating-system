@@ -1,0 +1,35 @@
+/* --------------------------------------------------------------- stack */
+
+/* Returns the LOWEST address of the stack block. The stack pointer
+   should start at base + size because the x86 stack grows down. */
+void* stack_alloc(uint32_t size) {
+    size = round_up(size < MIN_STACK ? MIN_STACK : size);
+    uint32_t mask = irq_disable();
+
+    /* find the hole with the highest address that is big enough */
+    struct hole *pick = NULL, *pick_prev = NULL;
+    struct hole *prev = NULL, *cur;
+    for (cur = hole_list; cur; prev = cur, cur = cur->next) {
+        if (cur->size >= size) {
+            pick = cur;
+            pick_prev = prev;
+        }
+    }
+    if (!pick) {
+        irq_restore(mask);
+        return NULL;
+    }
+
+    uint32_t base;
+    if (pick->size == size) {
+        unlink_hole(pick_prev, pick);          /* exact fit */
+        base = (uint32_t)pick;
+    } else {
+        pick->size -= size;                    /* cut from the top end */
+        base = (uint32_t)pick + pick->size;
+    }
+    stack_used += size;
+
+    irq_restore(mask);
+    return (void*)base;
+}
