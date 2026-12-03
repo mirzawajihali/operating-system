@@ -1,21 +1,34 @@
 # Makefile for kacchiOS
-CC = gcc
-LD = ld
-AS = as
+#
+# On macOS use the i686-elf cross compiler (brew install i686-elf-gcc qemu).
+# On Linux the normal gcc with -m32 works (gcc-multilib).
+ifneq ($(shell which i686-elf-gcc 2>/dev/null),)
+  CC = i686-elf-gcc
+  LD = i686-elf-ld
+  AS = i686-elf-as
+else
+  CC = gcc
+  LD = ld
+  AS = as
+endif
 
-CFLAGS = -m32 -ffreestanding -O2 -Wall -Wextra -nostdinc \
-         -fno-builtin -fno-stack-protector -I.
+CFLAGS = -m32 -std=gnu11 -ffreestanding -O2 -Wall -Wextra -nostdinc \
+         -fno-builtin -fno-stack-protector -fno-pie -fno-pic \
+         -fno-asynchronous-unwind-tables -I.
 ASFLAGS = --32
 LDFLAGS = -m elf_i386
 
-OBJS = boot.o kernel.o serial.o string.o
+OBJS = boot.o kernel.o serial.o string.o kprintf.o \
+       interrupt.o isr.o ctxsw.o \
+       memory.o process.o scheduler.o ipc.o \
+       shell.o tests.o
 
 all: kernel.elf
 
-kernel.elf: $(OBJS)
-	$(LD) $(LDFLAGS) -T link.ld -o $@ $^
+kernel.elf: $(OBJS) link.ld
+	$(LD) $(LDFLAGS) -T link.ld -o $@ $(OBJS)
 
-%.o: %.c
+%.o: %.c *.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: %.S
