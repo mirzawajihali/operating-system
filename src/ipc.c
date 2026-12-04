@@ -33,3 +33,55 @@ int msg_post(int to_pid, int from_pid, int value) {
     }
     return OK;
 }
+
+int msg_send(int to_pid, int value) {
+    uint32_t mask = irq_disable();
+
+    int rc = msg_post(to_pid, current_pid, value);
+
+    /* if the receiver woke up and is more important, let it run now */
+    if (rc == OK && proc_table[to_pid].state == P_READY &&
+        proc_table[to_pid].prio > proc_table[current_pid].prio) {
+        schedule();
+    }
+
+    irq_restore(mask);
+    return rc;
+}
+
+int msg_recv(int* from_pid) {
+    uint32_t mask = irq_disable();
+    struct pcb* p = &proc_table[current_pid];
+
+    /* CURRENT -> WAITING until somebody sends us something */
+    while (p->mbox_count == 0) {
+        if (current_pid == NULL_PID) {      /* null process may not block */
+            irq_restore(mask);
+            return ERR;
+        }
+        p->state = P_WAITING;
+        schedule();
+    }
+
+    struct message m = mbox_take(p);
+    irq_restore(mask);
+
+    if (from_pid) *from_pid = m.from;
+    return m.value;
+}
+
+int msg_try_recv(int* value, int* from_pid) {
+    uint32_t mask = irq_disable();
+    struct pcb* p = &proc_table[current_pid];
+
+    if (p->mbox_count == 0) {
+        irq_restore(mask);
+        return ERR;
+    }
+    struct message m = mbox_take(p);
+    irq_restore(mask);
+
+    if (value)    *value = m.value;
+    if (from_pid) *from_pid = m.from;
+    return OK;
+}
