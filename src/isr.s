@@ -1,3 +1,19 @@
+/* isr.S - Low level interrupt entry points */
+
+.text
+
+/* IRQ0: timer. Save all registers, run the C handler, restore, return.
+   The C handler may call schedule(), which can switch to another
+   process; this process then finishes the 'popal; iret' later, when it
+   is chosen again. */
+.global timer_isr
+timer_isr:
+    pushal
+    cld
+    call    timer_handler
+    popal
+    iret
+    
 /* Any other (masked or spurious) hardware interrupt: ignore it */
 .global ignore_isr
 ignore_isr:
