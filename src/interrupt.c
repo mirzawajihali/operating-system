@@ -119,3 +119,27 @@ void timer_handler(void) {
                                    process and not come back here soon */
     sched_tick();
 }
+
+/* ----------------------------------------------------------- exceptions */
+
+static const char* exception_name(int v) {
+    switch (v) {
+    case 0:  return "divide by zero";
+    case 6:  return "invalid opcode";
+    case 8:  return "double fault";
+    case 13: return "general protection fault";
+    case 14: return "page fault";
+    default: return "cpu exception";
+    }
+}
+
+/* Called from isr.S. A faulting user process is killed; if the null
+   process faults the whole system stops. */
+void exception_handler(int vector) {
+    kprintf("\n*** %s (vector %d) in pid %d (%s)\n",
+            exception_name(vector), vector, current_pid, proc_getname(current_pid));
+    if (current_pid != NULL_PID) {
+        proc_kill(current_pid);     /* switches away, never returns */
+    }
+    kprintf("*** system halted\n");
+}
