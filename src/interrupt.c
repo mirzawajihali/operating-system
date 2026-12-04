@@ -47,3 +47,59 @@ void gdt_init(void) {
         "movw %%ax, %%ss\n\t"
         : : "m"(gp) : "eax", "memory");
 }
+
+
+struct idt_entry {
+    uint16_t offset_low;
+    uint16_t selector;
+    uint8_t  zero;
+    uint8_t  type;
+    uint16_t offset_high;
+} __attribute__((packed));
+
+static struct idt_entry idt[256];
+
+extern uint32_t exception_stubs[32];   /* isr.S */
+extern void timer_isr(void);           /* isr.S */
+extern void ignore_isr(void);          /* isr.S */
+
+static void idt_set(int n, uint32_t handler) {
+    idt[n].offset_low  = handler & 0xFFFF;
+    idt[n].selector    = 0x08;          /* kernel code segment */
+    idt[n].zero        = 0;
+    idt[n].type        = 0x8E;          /* present, ring 0, 32-bit interrupt gate */
+    idt[n].offset_high = (handler >> 16) & 0xFFFF;
+}
+
+/* The 8259 PIC sends IRQ 0-15 to vectors 8-15 by default, which clash
+   with CPU exceptions. Move them to 32-47 and only allow IRQ0 (timer). */
+#define PIC1_CMD   0x20
+#define PIC1_DATA  0x21
+#define PIC2_CMD   0xA0
+#define PIC2_DATA  0xA1
+#define IRQ_BASE   32
+
+static void pic_remap(void) {
+    outb(PIC1_CMD, 0x11);       /* start initialisation */
+    outb(PIC2_CMD, 0x11);
+    outb(PIC1_DATA, IRQ_BASE);  /* master: IRQ 0-7  -> 32-39 */
+    outb(PIC2_DATA, IRQ_BASE + 8); /* slave: IRQ 8-15 -> 40-47 */
+    outb(PIC1_DATA, 0x04);      /* slave is on IRQ2 */
+    outb(PIC2_DATA, 0x02);
+    outb(PIC1_DATA, 0x01);      /* 8086 mode */
+    outb(PIC2_DATA, 0x01);
+    outb(PIC1_DATA, 0xFE);      /* mask everything except IRQ0 */
+    outb(PIC2_DATA, 0xFF);
+}
+
+void idt_init(void) {
+    int i;
+    for (i = 0; i < 32; i++)  idt_set(i, exception_stubs[i]);
+    for (i = 32; i < 256; i++) idt_set(i, (uint32_t)ignore_isr);
+    idt_set(IRQ_BASE + 0, (uint32_t)timer_isr);
+
+    pic_remap();
+
+    struct table_ptr ip = { sizeof(idt) - 1, (uint32_t)idt };
+    __asm__ volatile ("lidt %0" : : "m"(ip));
+}
