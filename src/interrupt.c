@@ -103,3 +103,19 @@ void idt_init(void) {
     struct table_ptr ip = { sizeof(idt) - 1, (uint32_t)idt };
     __asm__ volatile ("lidt %0" : : "m"(ip));
 }
+
+/* ---------------------------------------------------------------- timer */
+
+void timer_init(uint32_t hz) {
+    uint32_t divisor = 1193182 / hz;     /* PIT input clock is 1.193182 MHz */
+    outb(0x43, 0x36);                    /* channel 0, lo/hi byte, square wave */
+    outb(0x40, divisor & 0xFF);
+    outb(0x40, (divisor >> 8) & 0xFF);
+}
+
+/* Called from timer_isr (isr.S) */
+void timer_handler(void) {
+    outb(PIC1_CMD, 0x20);       /* End Of Interrupt first: we may switch
+                                   process and not come back here soon */
+    sched_tick();
+}
