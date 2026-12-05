@@ -136,3 +136,59 @@ int proc_create(void (*entry)(int), int arg, const char* name,
     irq_restore(mask);
     return pid;
 }
+
+/* Terminate a process and release all its memory */
+int proc_kill(int pid) {
+    uint32_t mask = irq_disable();
+
+    if (pid == NULL_PID || !proc_exists(pid)) {
+        irq_restore(mask);
+        return ERR;
+    }
+
+    struct pcb* p = &proc_table[pid];
+
+    /* 1. heap memory the process forgot to free */
+    uint32_t heap_bytes = 0;
+    int blocks = mem_free_owner(pid, &heap_bytes);
+
+    /* 2. take it out of the ready queue (other states use no queue) */
+    if (p->state == P_READY) {
+        sched_remove(pid);
+    }
+    p->mbox_count = 0;
+
+    kprintf("[kernel] pid %d (%s) terminated: stack %u B + %d heap block(s) %u B released\n",
+            pid, p->name, p->stack_size, blocks, heap_bytes);
+
+    p->state = P_TERMINATED;
+
+    /* 3. tell the parent that its child has finished (the parent can
+          wait for this message). Not needed if the parent is the killer. */
+    int parent = p->parent;
+    if (parent != current_pid) {
+        msg_post(parent, pid, pid);
+    }
+
+    /* 4. stack. A process cannot free the stack it is running on, so if
+          it killed itself the stack is freed by proc_reap() right after
+          the switch to the next process. */
+    if (pid == current_pid) {
+        schedule();             /* never comes back */
+    } else {
+        stack_free(p->stack_base, p->stack_size);
+        p->stack_base = NULL;
+        /* the parent may have woken up; let it run if it is more important */
+        if (proc_table[parent].state == P_READY &&
+            proc_table[parent].prio > proc_table[current_pid].prio) {
+            schedule();
+        }
+    }
+
+    irq_restore(mask);
+    return OK;
+}
+
+void proc_exit(void) {
+    proc_kill(proc_getpid());
+}
