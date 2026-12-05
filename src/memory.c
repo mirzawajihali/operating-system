@@ -33,3 +33,14 @@ void* stack_alloc(uint32_t size) {
     irq_restore(mask);
     return (void*)base;
 }
+
+int stack_free(void* base, uint32_t size) {
+    size = round_up(size < MIN_STACK ? MIN_STACK : size);
+    if (base == NULL || !in_pool((uint32_t)base, size)) return ERR;
+
+    uint32_t mask = irq_disable();
+    int rc = release_region((uint32_t)base, size);
+    if (rc == OK) stack_used -= size;
+    irq_restore(mask);
+    return rc;
+}
