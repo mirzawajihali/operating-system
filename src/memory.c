@@ -44,3 +44,30 @@ int stack_free(void* base, uint32_t size) {
     irq_restore(mask);
     return rc;
 }
+
+
+/* Called when a process terminates: free everything it still holds */
+int mem_free_owner(int pid, uint32_t* bytes_freed) {
+    int count = 0;
+    uint32_t bytes = 0;
+    uint32_t mask = irq_disable();
+
+    struct heap_header **link = &used_list;
+    while (*link) {
+        struct heap_header* hdr = *link;
+        if (hdr->owner == pid) {
+            *link = hdr->next;                 /* unlink, don't advance */
+            hdr->magic = 0;
+            heap_used -= hdr->size;
+            bytes += hdr->size;
+            count++;
+            release_region((uint32_t)hdr, hdr->size);
+        } else {
+            link = &hdr->next;
+        }
+    }
+
+    irq_restore(mask);
+    if (bytes_freed) *bytes_freed = bytes;
+    return count;
+}
