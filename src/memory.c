@@ -65,6 +65,49 @@ void mem_init(void) {
             pool_start, pool_end, (pool_end - pool_start) / 1024);
 }
 
+/* Unlink 'h' from the hole list ('prev' is the hole before it or NULL) */
+static void unlink_hole(struct hole* prev, struct hole* h) {
+    if (prev) prev->next = h->next;
+    else      hole_list  = h->next;
+}
+
+/*
+ * Give a region back to the hole list, keeping the list sorted and
+ * merging with neighbours. Returns ERR if the region overlaps a hole
+ * (that would mean it was already free -> double free).
+ */
+static int release_region(uint32_t addr, uint32_t size) {
+    struct hole* prev = NULL;
+    struct hole* cur  = hole_list;
+
+    while (cur && (uint32_t)cur < addr) {
+        prev = cur;
+        cur  = cur->next;
+    }
+
+    /* overlap checks */
+    if (prev && (uint32_t)prev + prev->size > addr) return ERR;
+    if (cur  && addr + size > (uint32_t)cur)        return ERR;
+
+    struct hole* h = (struct hole*)addr;
+    h->size = size;
+    h->next = cur;
+    if (prev) prev->next = h;
+    else      hole_list  = h;
+
+    /* merge with the hole after us */
+    if (cur && addr + size == (uint32_t)cur) {
+        h->size += cur->size;
+        h->next  = cur->next;
+    }
+    /* merge with the hole before us */
+    if (prev && (uint32_t)prev + prev->size == addr) {
+        prev->size += h->size;
+        prev->next  = h->next;
+    }
+    return OK;
+}
+
 /* ---------------------------------------------------------------- heap */
 
 void* kmalloc(uint32_t size) {
