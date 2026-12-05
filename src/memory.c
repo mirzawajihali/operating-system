@@ -155,3 +155,34 @@ void* kmalloc(uint32_t size) {
     irq_restore(mask);
     return (void*)(hdr + 1);                   /* memory right after header */
 }
+
+
+int kfree(void* ptr) {
+    if (ptr == NULL) return ERR;
+
+    struct heap_header* hdr = (struct heap_header*)ptr - 1;
+    if (!in_pool((uint32_t)hdr, sizeof(*hdr))) return ERR;
+
+    uint32_t mask = irq_disable();
+
+    if (hdr->magic != HEAP_MAGIC) {            /* not ours / freed twice */
+        irq_restore(mask);
+        return ERR;
+    }
+
+    /* remove from the used list */
+    struct heap_header **link = &used_list;
+    while (*link && *link != hdr) link = &(*link)->next;
+    if (*link == NULL) {
+        irq_restore(mask);
+        return ERR;
+    }
+    *link = hdr->next;
+
+    hdr->magic = 0;
+    heap_used -= hdr->size;
+    release_region((uint32_t)hdr, hdr->size);
+
+    irq_restore(mask);
+    return OK;
+}
