@@ -84,3 +84,50 @@ void proc_reap(void) {
     }
     irq_restore(mask);
 }
+
+
+/* --------------------------------------------------------------- info */
+
+void mem_get_stats(struct mem_stats* st) {
+    uint32_t mask = irq_disable();
+
+    st->total        = pool_end - pool_start;
+    st->free         = 0;
+    st->holes        = 0;
+    st->largest_hole = 0;
+    for (struct hole* h = hole_list; h; h = h->next) {
+        st->free += h->size;
+        st->holes++;
+        if (h->size > st->largest_hole) st->largest_hole = h->size;
+    }
+    st->heap_used   = heap_used;
+    st->stack_used  = stack_used;
+    st->heap_blocks = 0;
+    for (struct heap_header* b = used_list; b; b = b->next) st->heap_blocks++;
+
+    irq_restore(mask);
+}
+
+void mem_print(void) {
+    struct mem_stats st;
+    mem_get_stats(&st);
+
+    kprintf("Memory pool : %u KB  (%p - %p)\n", st.total / 1024, pool_start, pool_end);
+    kprintf("Free        : %u bytes in %u hole(s), largest %u bytes\n",
+            st.free, st.holes, st.largest_hole);
+    kprintf("Heap used   : %u bytes in %u block(s)\n", st.heap_used, st.heap_blocks);
+    kprintf("Stack used  : %u bytes\n", st.stack_used);
+
+    uint32_t mask = irq_disable();
+    int n = 0;
+    kprintf("Free holes  :\n");
+    for (struct hole* h = hole_list; h && n < 8; h = h->next, n++) {
+        kprintf("   %p  %u bytes\n", (uint32_t)h, h->size);
+    }
+    n = 0;
+    if (used_list) kprintf("Heap blocks :\n");
+    for (struct heap_header* b = used_list; b && n < 8; b = b->next, n++) {
+        kprintf("   %p  %u bytes  owner pid %d\n", (uint32_t)(b + 1), b->size, b->owner);
+    }
+    irq_restore(mask);
+}
