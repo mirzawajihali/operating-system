@@ -71,3 +71,16 @@ int mem_free_owner(int pid, uint32_t* bytes_freed) {
     if (bytes_freed) *bytes_freed = bytes;
     return count;
 }
+
+/* Free stacks of terminated processes (never the running one) */
+void proc_reap(void) {
+    uint32_t mask = irq_disable();
+    for (int pid = 1; pid < NPROC; pid++) {
+        struct pcb* p = &proc_table[pid];
+        if (p->state == P_TERMINATED && p->stack_base && pid != current_pid) {
+            stack_free(p->stack_base, p->stack_size);
+            p->stack_base = NULL;
+        }
+    }
+    irq_restore(mask);
+}
