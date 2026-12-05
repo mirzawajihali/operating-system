@@ -64,3 +64,51 @@ void mem_init(void) {
     kprintf("[mem] pool %p - %p (%u KB free)\n",
             pool_start, pool_end, (pool_end - pool_start) / 1024);
 }
+
+/* ---------------------------------------------------------------- heap */
+
+void* kmalloc(uint32_t size) {
+    if (size == 0) return NULL;
+
+    uint32_t need = round_up(size + sizeof(struct heap_header));
+    uint32_t mask = irq_disable();
+
+    /* Best fit: find the smallest hole that can hold 'need' bytes */
+    struct hole *best = NULL, *best_prev = NULL;
+    struct hole *prev = NULL, *cur;
+    for (cur = hole_list; cur; prev = cur, cur = cur->next) {
+        if (cur->size >= need && (!best || cur->size < best->size)) {
+            best = cur;
+            best_prev = prev;
+            if (cur->size == need) break;      /* perfect fit, stop */
+        }
+    }
+    if (!best) {
+        irq_restore(mask);
+        return NULL;                           /* out of memory */
+    }
+
+    if (best->size - need >= MIN_HOLE) {
+        /* split: the rest of the hole stays free */
+        struct hole* rest = (struct hole*)((uint32_t)best + need);
+        rest->size = best->size - need;
+        rest->next = best->next;
+        if (best_prev) best_prev->next = rest;
+        else           hole_list = rest;
+    } else {
+        /* leftover too small to be useful: give the whole hole */
+        need = best->size;
+        unlink_hole(best_prev, best);
+    }
+
+    struct heap_header* hdr = (struct heap_header*)best;
+    hdr->size  = need;
+    hdr->owner = proc_getpid();
+    hdr->magic = HEAP_MAGIC;
+    hdr->next  = used_list;
+    used_list  = hdr;
+    heap_used += need;
+
+    irq_restore(mask);
+    return (void*)(hdr + 1);                   /* memory right after header */
+}
