@@ -46,3 +46,93 @@ void proc_init(void) {
     strncpy(p->name, "null", NAME_LEN);
     current_pid = NULL_PID;
 }
+
+/* Find a usable slot (pid 0 is reserved for the null process) */
+static int find_free_slot(void) {
+    for (int pid = 1; pid < NPROC; pid++) {
+        struct pcb* p = &proc_table[pid];
+        if (p->state == P_FREE ||
+            (p->state == P_TERMINATED && p->stack_base == NULL)) {
+            return pid;
+        }
+    }
+    return ERR;
+}
+
+/* Every new process starts here (see the stack built in proc_create) */
+static void proc_start(void) {
+    struct pcb* p = &proc_table[current_pid];
+    p->entry(p->arg);
+    proc_exit();                /* returned from its function -> finished */
+}
+
+int proc_create(void (*entry)(int), int arg, const char* name,
+                int prio, uint32_t stack_size) {
+    if (entry == NULL || prio < MIN_PRIO || prio > MAX_PRIO) {
+        return ERR;
+    }
+    if (stack_size < MIN_STACK) {
+        stack_size = MIN_STACK;
+    }
+    stack_size = (stack_size + MEM_ALIGN - 1) & ~(MEM_ALIGN - 1);
+
+    uint32_t mask = irq_disable();
+
+    proc_reap();                /* free slots of finished processes */
+    int pid = find_free_slot();
+    if (pid == ERR) {
+        irq_restore(mask);
+        return ERR;             /* process table full */
+    }
+    void* stack = stack_alloc(stack_size);
+    if (stack == NULL) {
+        irq_restore(mask);
+        return ERR;             /* out of memory */
+    }
+
+    struct pcb* p = &proc_table[pid];
+    memset(p, 0, sizeof(*p));
+    p->pid        = pid;
+    p->state      = P_READY;
+    p->parent     = current_pid;
+    p->base_prio  = prio;
+    p->prio       = prio;
+    p->stack_base = stack;
+    p->stack_size = stack_size;
+    p->entry      = entry;
+    p->arg        = arg;
+    p->start_tick = sched_ticks();
+    p->next       = -1;
+    strncpy(p->name, name ? name : "proc", NAME_LEN);
+
+    /* Marker at the bottom of the stack to detect stack overflow */
+    *(uint32_t*)stack = STACK_MAGIC;
+
+    /*
+     * Build the first stack frame so it looks exactly like a process
+     * that was switched out by ctxsw. When ctxsw switches to it, it
+     * pops these values and "returns" into proc_start().
+     *
+     *   high  | 0          | fake return address of proc_start
+     *         | proc_start | return address used by ctxsw's 'ret'
+     *         | 0x202      | EFLAGS (interrupts enabled)
+     *         | ebp, ebx, esi, edi = 0
+     *   low   <- saved_sp
+     */
+    uint32_t* sp = (uint32_t*)((uint32_t)stack + stack_size);
+    *--sp = 0;
+    *--sp = (uint32_t)proc_start;
+    *--sp = 0x00000202;
+    *--sp = 0;                  /* ebp */
+    *--sp = 0;                  /* ebx */
+    *--sp = 0;                  /* esi */
+    *--sp = 0;                  /* edi */
+    p->saved_sp = sp;
+
+    /* Put it in the ready queue. If it is more important than the
+       creator, it starts running immediately. */
+    sched_wakeup(pid);
+
+    irq_restore(mask);
+    return pid;
+}
