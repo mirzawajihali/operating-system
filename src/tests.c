@@ -44,6 +44,43 @@ static void wait_for(int* pids, int n) {
     }
 }
 
+/* =================================================== round-robin test */
+
+static void rr_worker(int letter) {
+    for (int step = 1; step <= 4; step++) {
+        cpu_work(30);
+        kprintf("   [%c] step %d/4   t=%u ms\n", letter, step, sched_ticks());
+    }
+}
+
+/* =================================================== priority test */
+
+static void prio_worker(int letter) {
+    kprintf("   [%c] started (priority %d)\n", letter, proc_getprio(proc_getpid()));
+    for (int step = 1; step <= 3; step++) {
+        cpu_work(20);
+        kprintf("   [%c] step %d/3\n", letter, step);
+    }
+}
+
+/* ====================================================== aging test */
+
+static void hog_proc(int arg) {
+    (void)arg;
+    for (int i = 1; i <= 6; i++) {
+        cpu_work(500);
+        kprintf("   [HOG] worked %d ms\n", i * 500);
+    }
+}
+
+static void low_proc(int arg) {
+    (void)arg;
+    for (int i = 1; i <= 4; i++) {
+        cpu_work(10);
+        kprintf("   [low] got the CPU! step %d/4  t=%u ms\n", i, sched_ticks());
+    }
+}
+
 /* ========================================== background process */
 
 static void spinner_proc(int arg)  { (void)arg; for (;;) cpu_work(10); }
@@ -63,6 +100,35 @@ int start_background(int prio) {
 
 /* ============================================================ runner */
 
+static void test_rr(void) {
+    kprintf("\n== Round-robin test: A, B, C have the SAME priority (20) ==\n");
+    kprintf("   Each needs 4 x 30 ms of CPU; quantum is %u ms.\n", sched_get_quantum());
+    int pids[3];
+    pids[0] = proc_create(rr_worker, 'A', "worker-A", 20, DEFAULT_STACK);
+    pids[1] = proc_create(rr_worker, 'B', "worker-B", 20, DEFAULT_STACK);
+    pids[2] = proc_create(rr_worker, 'C', "worker-C", 20, DEFAULT_STACK);
+    wait_for(pids, 3);
+}
+
+static void test_prio(void) {
+    kprintf("\n== Priority test: L=10, M=20, H=30 (created in that order) ==\n");
+    int pids[3];
+    pids[0] = proc_create(prio_worker, 'L', "low", 10, DEFAULT_STACK);
+    pids[1] = proc_create(prio_worker, 'M', "medium", 20, DEFAULT_STACK);
+    pids[2] = proc_create(prio_worker, 'H', "high", 30, DEFAULT_STACK);
+    wait_for(pids, 3);
+}
+
+static void test_aging(void) {
+    kprintf("\n== Aging test: HOG (prio 25) needs 3000 ms, low (prio 15) waits ==\n");
+    kprintf("   Aging is %s (+%d priority every %d ms of waiting)\n",
+            sched_get_aging() ? "ON" : "OFF", AGING_STEP, AGING_INTERVAL);
+    int pids[2];
+    pids[0] = proc_create(hog_proc, 0, "hog", 25, DEFAULT_STACK);
+    pids[1] = proc_create(low_proc, 0, "low", 15, DEFAULT_STACK);
+    wait_for(pids, 2);
+}
+
 static void test_fault(void) {
     kprintf("\n== Exception test: a process crashes, the OS keeps running ==\n");
     int pid = proc_create(fault_proc, 0, "faulty", 20, DEFAULT_STACK);
@@ -70,7 +136,10 @@ static void test_fault(void) {
 }
 
 int run_test(const char* name) {
-    if      (strcmp(name, "fault") == 0)  test_fault();
+    if      (strcmp(name, "rr") == 0)     test_rr();
+    else if (strcmp(name, "prio") == 0)   test_prio();
+    else if (strcmp(name, "aging") == 0)  test_aging();
+    else if (strcmp(name, "fault") == 0)  test_fault();
     else return ERR;
     kprintf("== test finished ==\n");
     return OK;
