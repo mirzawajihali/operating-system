@@ -66,3 +66,27 @@ void sched_remove(int pid) {
     if (rq_tail == cur) rq_tail = prev;
     proc_table[cur].next = -1;
 }
+
+/* pid of the first process with the highest priority, or -1 if empty */
+static int rq_best(void) {
+    int best = -1;
+    for (int pid = rq_head; pid >= 0; pid = proc_table[pid].next) {
+        if (best < 0 || proc_table[pid].prio > proc_table[best].prio) {
+            best = pid;                      /* '>' keeps the earliest one */
+        }
+    }
+    return best;
+}
+
+void sched_ready(int pid) {
+    proc_table[pid].state = P_READY;
+    rq_add(pid);
+}
+
+/* Make 'pid' ready and switch to it now if it beats the current process */
+void sched_wakeup(int pid) {
+    sched_ready(pid);
+    if (proc_table[pid].prio > proc_table[current_pid].prio) {
+        schedule();
+    }
+}
