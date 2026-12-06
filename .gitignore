@@ -1,1 +1,3 @@
-*.o, *.elf, .DS_Store
+*.o
+*.elf
+.DS_Store
