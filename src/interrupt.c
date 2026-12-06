@@ -48,6 +48,7 @@ void gdt_init(void) {
         : : "m"(gp) : "eax", "memory");
 }
 
+/* ------------------------------------------------------------------ IDT */
 
 struct idt_entry {
     uint16_t offset_low;
