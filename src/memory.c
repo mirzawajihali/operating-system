@@ -14,6 +14,7 @@
  * the two kinds of allocation from breaking each other into small pieces.
  */
 #include "memory.h"
+#include "process.h"
 #include "kprintf.h"
 #include "io.h"
 
@@ -155,7 +156,6 @@ void* kmalloc(uint32_t size) {
     irq_restore(mask);
     return (void*)(hdr + 1);                   /* memory right after header */
 }
-
 
 int kfree(void* ptr) {
     if (ptr == NULL) return ERR;
