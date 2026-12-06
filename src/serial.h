@@ -8,5 +8,6 @@ void serial_init(void);
 void serial_putc(char c);
 void serial_puts(const char* str);
 char serial_getc(void);
+int  serial_can_read(void);
 
 #endif

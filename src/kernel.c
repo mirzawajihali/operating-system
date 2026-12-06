@@ -1,62 +1,44 @@
-/* kernel.c - Main kernel with null process */
+/* kernel.c - Kernel entry point and the null process */
 #include "types.h"
 #include "serial.h"
-#include "string.h"
-
-#define MAX_INPUT 128
+#include "kprintf.h"
+#include "interrupt.h"
+#include "memory.h"
+#include "process.h"
+#include "scheduler.h"
+#include "shell.h"
+#include "io.h"
 
 void kmain(void) {
-    char input[MAX_INPUT];
-    int pos = 0;
-    
     /* Initialize hardware */
     serial_init();
-    
-    /* Print welcome message */
-    serial_puts("\n");
-    serial_puts("========================================\n");
-    serial_puts("    kacchiOS - Minimal Baremetal OS\n");
-    serial_puts("========================================\n");
-    serial_puts("Hello from kacchiOS!\n");
-    serial_puts("Running null process...\n\n");
-    
-    /* Main loop - the "null process" */
-    while (1) {
-        serial_puts("kacchiOS> ");
-        pos = 0;
-        
-        /* Read input line */
-        while (1) {
-            char c = serial_getc();
-            
-            /* Handle Enter key */
-            if (c == '\r' || c == '\n') {
-                input[pos] = '\0';
-                serial_puts("\n");
-                break;
-            }
-            /* Handle Backspace */
-            else if ((c == '\b' || c == 0x7F) && pos > 0) {
-                pos--;
-                serial_puts("\b \b");  /* Erase character on screen */
-            }
-            /* Handle normal characters */
-            else if (c >= 32 && c < 127 && pos < MAX_INPUT - 1) {
-                input[pos++] = c;
-                serial_putc(c);  /* Echo character */
-            }
-        }
-        
-        /* Echo back the input */
-        if (pos > 0) {
-            serial_puts("You typed: ");
-            serial_puts(input);
-            serial_puts("\n");
-        }
+
+    kprintf("\n");
+    kprintf("========================================\n");
+    kprintf("    kacchiOS - Minimal Baremetal OS\n");
+    kprintf("========================================\n");
+
+    gdt_init();                 /* segments                         */
+    idt_init();                 /* exceptions + timer interrupt      */
+    mem_init();                 /* memory manager                    */
+    proc_init();                /* process table, we become pid 0    */
+    sched_init();               /* ready queue, quantum, aging       */
+    timer_init(TIMER_HZ);       /* 1 tick = 1 ms                     */
+
+    kprintf("[sched] priority + round-robin, quantum %u ms, aging %s\n",
+            sched_get_quantum(), sched_get_aging() ? "ON" : "OFF");
+
+    /* The shell is a normal process. It has a higher priority than the
+       null process, so it starts running right away. */
+    if (proc_create(shell_main, 0, "shell", SHELL_PRIO, 16384) == ERR) {
+        kprintf("could not start the shell\n");
     }
-    
-    /* Should never reach here */
+
+    /* Null process: runs only when no other process is ready.
+       It must never sleep or block, so it just halts until the
+       next interrupt. */
+    irq_enable();
     for (;;) {
-        __asm__ volatile ("hlt");
+        cpu_halt();
     }
 }
