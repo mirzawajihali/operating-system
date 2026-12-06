@@ -1,18 +1,4 @@
-/* memory.c - Memory manager (heap + stack allocation)
- *
- * Free memory is kept as a singly linked list of "holes", sorted by
- * address. The header of each hole is stored inside the hole itself.
- *
- *   kmalloc     -> best fit (smallest hole that is big enough),
- *                  memory is cut from the FRONT (low end) of that hole
- *   stack_alloc -> highest hole that is big enough,
- *                  memory is cut from the BACK (high end) of that hole
- *   kfree / stack_free -> the block goes back into the list and is
- *                  merged with the hole before and after it if they touch
- *
- * Keeping stacks at the top and small heap blocks at the bottom stops
- * the two kinds of allocation from breaking each other into small pieces.
- */
+/* memory.c - Memory manager: best-fit heap (low end), stacks (high end) */
 #include "memory.h"
 #include "process.h"
 #include "kprintf.h"

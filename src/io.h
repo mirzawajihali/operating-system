@@ -14,13 +14,8 @@ static inline uint8_t inb(uint16_t port) {
     return ret;
 }
 
-/*
- * irq_disable / irq_restore
- * A kernel function that touches shared tables (process table, ready
- * queue, free list) must not be interrupted half way. It saves the
- * current EFLAGS, turns interrupts off, does its work and then puts the
- * old EFLAGS back (so nested calls work correctly).
- */
+/* Turn interrupts off while shared tables are changed. irq_restore puts
+   back the old EFLAGS, so nested calls do not re-enable them too early. */
 static inline uint32_t irq_disable(void) {
     uint32_t flags;
     __asm__ volatile ("pushfl; popl %0; cli" : "=r"(flags) : : "memory");

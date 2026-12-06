@@ -1,9 +1,4 @@
-/* tests.c - Demo programs for the memory manager, process manager,
- *           scheduler and IPC. Started from the shell with "test <name>".
- *
- * The shell runs at priority 50, so the demo processes only start when
- * the shell goes to sleep inside wait_for().
- */
+/* tests.c - Demo programs, started from the shell with "test <name>" */
 #include "tests.h"
 #include "process.h"
 #include "scheduler.h"

@@ -1,9 +1,4 @@
-/* interrupt.c - GDT, IDT, PIC and timer setup
- *
- * Preemption needs a clock: the PIT (Programmable Interval Timer) is set
- * to interrupt 1000 times per second. Each interrupt calls sched_tick(),
- * which counts down the time slice of the running process.
- */
+/* interrupt.c - GDT, IDT, PIC and 1000 Hz timer setup */
 #include "interrupt.h"
 #include "scheduler.h"
 #include "process.h"

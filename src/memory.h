@@ -1,17 +1,4 @@
-/* memory.h - Memory manager interface
- *
- * All free memory between the end of the kernel image and MEM_POOL_END
- * is one pool, managed with a free list ("holes") kept sorted by address.
- *
- *   low address                                        high address
- *   | kernel | heap blocks grow up -->   <-- process stacks grow down |
- *
- *  - Heap  (kmalloc/kfree)          : best-fit, taken from the low end
- *  - Stack (stack_alloc/stack_free) : taken from the highest hole
- *  - Freed memory is merged with neighbouring holes (coalescing)
- *  - Every heap block remembers its owner pid, so when a process
- *    terminates all of its heap memory is given back automatically.
- */
+/* memory.h - Memory manager interface (heap + stack from one pool) */
 #ifndef MEMORY_H
 #define MEMORY_H
 

@@ -1,14 +1,4 @@
-/* scheduler.h - Scheduler interface
- *
- * Policy: preemptive priority scheduling.
- *   - The READY process with the highest effective priority gets the CPU.
- *   - Processes with the same priority share the CPU round-robin; each
- *     one runs for at most one time quantum before the next one gets a turn.
- *   - Aging: every AGING_INTERVAL ms, every process waiting in the ready
- *     queue gets +AGING_STEP priority, so low-priority processes cannot
- *     starve. When a process gets the CPU its priority goes back to its
- *     base priority.
- */
+/* scheduler.h - Scheduler interface: priority + round-robin + aging */
 #ifndef SCHEDULER_H
 #define SCHEDULER_H
 

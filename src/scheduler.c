@@ -1,13 +1,4 @@
-/* scheduler.c - Preemptive priority scheduler with round-robin and aging
- *
- * The ready queue is a FIFO linked list (through pcb.next). A process is
- * added at the tail. To pick the next process we scan the queue and take
- * the FIRST process with the highest priority, so among equal priorities
- * the one that waited longest goes first -> round-robin.
- *
- * The running process is NOT kept in the ready queue; its pid is in
- * current_pid.
- */
+/* scheduler.c - Preemptive priority scheduler with round-robin and aging */
 #include "scheduler.h"
 #include "process.h"
 #include "kprintf.h"

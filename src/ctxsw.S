@@ -1,19 +1,9 @@
-/* ctxsw.S - Context switch
+/* ctxsw.S - Context switch: void ctxsw(uint32_t **save_sp, uint32_t *load_sp)
  *
- *   void ctxsw(uint32_t **save_sp, uint32_t *load_sp);
+ * Saves EFLAGS, EBP, EBX, ESI, EDI on the old stack, swaps stack pointers,
+ * restores the same registers from the new stack and returns into it.
  *
- * 1. Push the registers that a C function must preserve (EFLAGS, EBP,
- *    EBX, ESI, EDI) on the stack of the OLD process.
- * 2. Store the old stack pointer in *save_sp (old process's PCB).
- * 3. Load the stack pointer of the NEW process.
- * 4. Pop the same registers from the new stack and 'ret'.
- *
- * EAX, ECX and EDX are not saved: the C calling convention says the
- * caller of ctxsw does not expect them to survive a function call.
- * The return address left on the stack by 'call ctxsw' is the place
- * where the old process will continue when it is chosen again.
- *
- * Stack of a switched-out process (low address at the bottom):
+ * Stack of a switched-out process:
  *
  *      | load_sp       |  +28
  *      | save_sp       |  +24
