@@ -205,7 +205,7 @@ Everyone also committed their own header on `chore/interfaces`.
 |------|----------|
 | [docs/Project_Report.pdf](docs/Project_Report.pdf) | Project report: design, implementation, test results |
 | [docs/Checklist.pdf](docs/Checklist.pdf) | Every checklist item, where it is in the code, and the command that shows it |
-| [docs/Individual_Contribution.pdf](docs/Individual_Contribution.pdf) | Who did what, with signatures |
+| [docs/Individual_Contribution.pdf](docs/Individual_Contribution.pdf) | Who did what |
 
 ## Makefile targets
 
