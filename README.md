@@ -178,25 +178,34 @@ kacchiOS/
 │   ├── string.c/.h     # String/memory helpers
 │   ├── io.h, types.h   # Port I/O, interrupt masking, basic types
 │   └── Makefile
-├── docs/               # Checklist, Project Report, Individual Contribution, User Guide
-│   └── team/           # One guide per member: their code and how it was built
-├── video/              # Demo video
+├── docs/
+│   ├── Project_Report.pdf
+│   ├── Checklist.pdf
+│   └── Individual_Contribution.pdf
 └── README.md
 ```
 
 ## Team
 
-| # | Part | GitHub | Branch(es) |
-|---|------|--------|------------|
-| 1 | Memory manager: heap | [@SarcasticSphinx](https://github.com/SarcasticSphinx) | `feature/memory-heap` |
-| 2 | Memory manager: stacks and cleanup | [@Hi-There-shuvo](https://github.com/Hi-There-shuvo) | `feature/memory-stack` |
-| 3 | Process manager: table and life cycle | [@Rubaiat-Islam-Siam](https://github.com/Rubaiat-Islam-Siam) | `feature/process-table` |
-| 4 | Process manager: states and IPC | [@EyaminH](https://github.com/EyaminH) | `feature/process-states-ipc` |
-| 5 | Scheduler | [@mirzawajihali](https://github.com/mirzawajihali) | `feature/scheduler` |
-| 6 | Kernel core, interrupts, context switch, shell | [@mirzawajihali](https://github.com/mirzawajihali) | `chore/project-setup`, `feature/interrupts-ctxsw`, `feature/shell` |
-| 6 | Integration, fixes, documents, v1.0 release | [@SarcasticSphinx](https://github.com/SarcasticSphinx) | `fix/*`, `test/states-ipc-demos`, `docs/report`, `develop` → `main` |
+Series 22, Section A
 
-Everyone also committed their own header on `chore/interfaces`. See [docs/team/README.md](docs/team/README.md) for the work plan and merge order, and [docs/Individual_Contribution.md](docs/Individual_Contribution.md) for who did what.
+| Name | Roll | GitHub | Part | Branch(es) |
+|------|------|--------|------|------------|
+| Suhail Ahmed Toha | 2203038 | [@SarcasticSphinx](https://github.com/SarcasticSphinx) | Memory manager: heap; integration, fixes, documents, v1.0 release | `feature/memory-heap`, `fix/*`, `test/states-ipc-demos`, `docs/report` |
+| Rubaiat Islam Siam | 2203041 | [@Rubaiat-Islam-Siam](https://github.com/Rubaiat-Islam-Siam) | Process manager: table and life cycle | `feature/process-table` |
+| Md Eyamin Hossan Molla | 2203045 | [@EyaminH](https://github.com/EyaminH) | Process manager: states and IPC | `feature/process-states-ipc` |
+| Mirza Wajih Ali | 2203050 | [@mirzawajihali](https://github.com/mirzawajihali) | Scheduler; kernel core, interrupts, context switch, shell | `feature/scheduler`, `chore/project-setup`, `feature/interrupts-ctxsw`, `feature/shell` |
+| Md Shuvo Mia | 2203052 | [@Hi-There-shuvo](https://github.com/Hi-There-shuvo) | Memory manager: stacks and clean-up | `feature/memory-stack` |
+
+Everyone also committed their own header on `chore/interfaces`.
+
+## Documents
+
+| File | Contents |
+|------|----------|
+| [docs/Project_Report.pdf](docs/Project_Report.pdf) | Project report: design, implementation, test results |
+| [docs/Checklist.pdf](docs/Checklist.pdf) | Every checklist item, where it is in the code, and the command that shows it |
+| [docs/Individual_Contribution.pdf](docs/Individual_Contribution.pdf) | Who did what, with signatures |
 
 ## Makefile targets
 
