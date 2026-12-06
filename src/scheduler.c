@@ -152,12 +152,26 @@ void schedule(void) {
     ctxsw(&old->saved_sp, new->saved_sp);   /* old process continues here later */
 }
 
+/* Aging: every waiting process gets a little more important */
+static void age_ready_queue(void) {
+    for (int pid = rq_head; pid >= 0; pid = proc_table[pid].next) {
+        struct pcb* p = &proc_table[pid];
+        if (pid != NULL_PID && p->prio < MAX_PRIO) {
+            p->prio += AGING_STEP;
+        }
+    }
+}
+
 /* Called from the timer interrupt every 1 ms (interrupts are off) */
 void sched_tick(void) {
     ticks++;
     proc_table[current_pid].cpu_ticks++;
 
     bool preempt = proc_wakeup_sleepers(ticks);
+
+    if (aging_on && ticks % AGING_INTERVAL == 0) {
+        age_ready_queue();
+    }
 
     if (slice_left > 0) slice_left--;
     if (slice_left == 0 || preempt) {
