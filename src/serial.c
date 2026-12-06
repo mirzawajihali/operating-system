@@ -58,3 +58,10 @@ char serial_getc(void) {
     while (!serial_received());
     return inb(COM1);
 }
+
+/* Non-blocking check: returns 1 if a character is waiting to be read.
+   The shell uses this so it can sleep (and let other processes run)
+   instead of spinning inside serial_getc(). */
+int serial_can_read(void) {
+    return serial_received() ? 1 : 0;
+}
