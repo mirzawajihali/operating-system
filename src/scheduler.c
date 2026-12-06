@@ -90,3 +90,64 @@ void sched_wakeup(int pid) {
         schedule();
     }
 }
+
+/* -------------------------------------------------------------- schedule */
+
+/*
+ * Pick the process that should run and switch to it.
+ * Interrupts must be disabled by the caller.
+ *
+ * If the current process is still P_CURRENT it wants to keep running:
+ *   - it keeps the CPU if no ready process has a higher priority, unless
+ *     a process with the SAME priority is waiting and the current one
+ *     has used its slice or yields (round-robin, goes to the tail).
+ *   - if a HIGHER priority process takes the CPU before the slice is
+ *     over, the current one goes to the HEAD of the queue and keeps the
+ *     rest of its slice for later.
+ * Otherwise (it set itself to SLEEPING/WAITING/SUSPENDED/TERMINATED)
+ * it is simply not put back in the ready queue.
+ */
+void schedule(void) {
+    struct pcb* old = &proc_table[current_pid];
+
+    proc_reap();                            /* free stacks of dead processes */
+
+    if (old->state == P_CURRENT) {
+        int best = rq_best();
+        if (best < 0 || proc_table[best].prio < old->prio) {
+            if (slice_left == 0) slice_left = quantum;   /* keep running */
+            return;
+        }
+        old->state = P_READY;
+        if (slice_left > 0 && proc_table[best].prio > old->prio) {
+            old->slice_left = slice_left;   /* preempted early */
+            rq_add_front(current_pid);
+        } else {
+            old->slice_left = 0;            /* slice used up / yielded */
+            rq_add(current_pid);
+        }
+    }
+
+    int next = rq_best();                   /* never -1: null process is always ready */
+    sched_remove(next);
+
+    struct pcb* new = &proc_table[next];
+    new->state = P_CURRENT;
+    new->prio  = new->base_prio;            /* aging bonus is used up */
+    slice_left = new->slice_left ? new->slice_left : quantum;
+    new->slice_left = 0;
+
+    if (next == current_pid) {
+        return;                             /* same process chosen again */
+    }
+
+    /* simple stack overflow check before leaving the old process */
+    if (old->stack_base && old->state != P_TERMINATED &&
+        *(uint32_t*)old->stack_base != STACK_MAGIC) {
+        kprintf("[sched] WARNING: stack overflow in pid %d (%s)\n", old->pid, old->name);
+    }
+
+    switches++;
+    current_pid = next;
+    ctxsw(&old->saved_sp, new->saved_sp);   /* old process continues here later */
+}
