@@ -151,3 +151,33 @@ void schedule(void) {
     current_pid = next;
     ctxsw(&old->saved_sp, new->saved_sp);   /* old process continues here later */
 }
+
+/* Called from the timer interrupt every 1 ms (interrupts are off) */
+void sched_tick(void) {
+    ticks++;
+    proc_table[current_pid].cpu_ticks++;
+
+    bool preempt = proc_wakeup_sleepers(ticks);
+
+    if (slice_left > 0) slice_left--;
+    if (slice_left == 0 || preempt) {
+        schedule();                         /* time slice over */
+    }
+}
+
+/* -------------------------------------------------------------- settings */
+
+void sched_set_quantum(uint32_t ms) {
+    if (ms < 1) ms = 1;
+    if (ms > MAX_QUANTUM) ms = MAX_QUANTUM;
+    uint32_t mask = irq_disable();
+    quantum = ms;
+    slice_left = ms;
+    irq_restore(mask);
+}
+
+uint32_t sched_get_quantum(void) { return quantum; }
+void     sched_set_aging(bool on) { aging_on = on; }
+bool     sched_get_aging(void)    { return aging_on; }
+uint32_t sched_ticks(void)        { return ticks; }
+uint32_t sched_switches(void)     { return switches; }
