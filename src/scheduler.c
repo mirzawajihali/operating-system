@@ -195,3 +195,17 @@ void     sched_set_aging(bool on) { aging_on = on; }
 bool     sched_get_aging(void)    { return aging_on; }
 uint32_t sched_ticks(void)        { return ticks; }
 uint32_t sched_switches(void)     { return switches; }
+
+void sched_print_queue(void) {
+    uint32_t mask = irq_disable();
+    kprintf("Running : pid %d (%s)\n", current_pid, proc_table[current_pid].name);
+    kprintf("Ready   :");
+    if (rq_head < 0) kprintf(" (empty)");
+    for (int pid = rq_head; pid >= 0; pid = proc_table[pid].next) {
+        kprintf(" %d(p%d)", pid, proc_table[pid].prio);
+    }
+    kprintf("\nPolicy  : priority + round-robin, quantum %u ms, aging %s\n",
+            quantum, aging_on ? "ON" : "OFF");
+    kprintf("Uptime  : %u ms, context switches: %u\n", ticks, switches);
+    irq_restore(mask);
+}
