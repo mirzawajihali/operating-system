@@ -193,6 +193,19 @@ void proc_exit(void) {
     proc_kill(proc_getpid());
 }
 
+/* Free stacks of terminated processes (never the running one) */
+void proc_reap(void) {
+    uint32_t mask = irq_disable();
+    for (int pid = 1; pid < NPROC; pid++) {
+        struct pcb* p = &proc_table[pid];
+        if (p->state == P_TERMINATED && p->stack_base && pid != current_pid) {
+            stack_free(p->stack_base, p->stack_size);
+            p->stack_base = NULL;
+        }
+    }
+    irq_restore(mask);
+}
+
 /* ------------------------------------------------- utility functions */
 
 int proc_getpid(void) {
