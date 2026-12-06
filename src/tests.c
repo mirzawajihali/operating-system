@@ -144,9 +144,37 @@ static void low_proc(int arg) {
     }
 }
 
-/* ========================================== background process */
+/* ======================================================== IPC test */
 
+static void consumer_proc(int arg) {
+    (void)arg;
+    for (int i = 0; i < 4; i++) {
+        int from;
+        int value = msg_recv(&from);          /* blocks: state WAITING */
+        kprintf("   [consumer] got %d from pid %d, replying %d\n", value, from, value * value);
+        msg_send(from, value * value);
+    }
+}
+
+static void producer_proc(int consumer) {
+    for (int value = 2; value <= 5; value++) {
+        kprintf("   [producer] sending %d\n", value);
+        if (msg_send(consumer, value) == ERR) {
+            kprintf("   [producer] send failed\n");
+            return;
+        }
+        int reply = msg_recv(NULL);
+        kprintf("   [producer] reply = %d\n", reply);
+        proc_sleep(50);
+    }
+}
+
+/* ==================================================== states test */
+
+static void sleeper_proc(int arg) { (void)arg; for (;;) proc_sleep(1000); }
+static void receiver_proc(int arg) { (void)arg; for (;;) msg_recv(NULL); }
 static void spinner_proc(int arg)  { (void)arg; for (;;) cpu_work(10); }
+static void short_proc(int arg)    { (void)arg; }
 
 /* Executes an invalid instruction: the CPU raises exception 6 and the
    kernel kills only this process */
@@ -199,6 +227,32 @@ static void test_aging(void) {
     wait_for(pids, 2);
 }
 
+static void test_ipc(void) {
+    kprintf("\n== IPC test: producer sends numbers, consumer replies with square ==\n");
+    int pids[2];
+    pids[0] = proc_create(consumer_proc, 0, "consumer", 20, DEFAULT_STACK);
+    pids[1] = proc_create(producer_proc, pids[0], "producer", 20, DEFAULT_STACK);
+    wait_for(pids, 2);
+}
+
+static void test_states(void) {
+    kprintf("\n== Process states test ==\n");
+    int pids[5];
+    pids[0] = proc_create(sleeper_proc,  0, "sleeper",  20, DEFAULT_STACK);
+    pids[1] = proc_create(receiver_proc, 0, "receiver", 20, DEFAULT_STACK);
+    pids[2] = proc_create(spinner_proc,  0, "spinner",  5,  DEFAULT_STACK);
+    pids[3] = proc_create(spinner_proc,  0, "victim",   5,  DEFAULT_STACK);
+    pids[4] = proc_create(short_proc,    0, "short",    20, DEFAULT_STACK);
+    proc_suspend(pids[3]);
+    proc_sleep(100);                /* let them all run once */
+
+    proc_print_table();
+
+    kprintf("\nKilling the test processes...\n");
+    for (int i = 0; i < 4; i++) proc_kill(pids[i]);
+    proc_print_table();
+}
+
 static void test_fault(void) {
     kprintf("\n== Exception test: a process crashes, the OS keeps running ==\n");
     int pid = proc_create(fault_proc, 0, "faulty", 20, DEFAULT_STACK);
@@ -210,7 +264,12 @@ int run_test(const char* name) {
     else if (strcmp(name, "rr") == 0)     test_rr();
     else if (strcmp(name, "prio") == 0)   test_prio();
     else if (strcmp(name, "aging") == 0)  test_aging();
+    else if (strcmp(name, "ipc") == 0)    test_ipc();
+    else if (strcmp(name, "states") == 0) test_states();
     else if (strcmp(name, "fault") == 0)  test_fault();
+    else if (strcmp(name, "all") == 0) {
+        test_mem(); test_states(); test_rr(); test_prio(); test_ipc(); test_aging();
+    }
     else return ERR;
     kprintf("== test finished ==\n");
     return OK;
